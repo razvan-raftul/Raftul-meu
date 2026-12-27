@@ -17,7 +17,7 @@
 html,body{height:100%;margin:0;background:#000;color:#fff;font:600 20px/1.3 -apple-system,system-ui,sans-serif}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 12px calc(12px + env(safe-area-inset-bottom));gap:12px}
 button{font:inherit;color:#fff;background:#1c1c1e;border:2px solid #8e8e93;border-radius:16px;min-height:64px;padding:12px}
-#spune{flex:1;min-height:0;position:relative;overflow:hidden;padding:0;background:#000}
+#vedere{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:16px}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #tinta{position:absolute;left:50%;top:50%;width:30vw;height:30vw;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 2px #000}
 #mare{position:absolute;left:0;right:0;bottom:0;padding:16px;background:#000c;font-size:34px}
@@ -26,7 +26,8 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style>
 </head>
 <body>
-<button id="spune" aria-label="Spune culoarea"><video id="video" playsinline muted autoplay aria-hidden="true"></video><span id="tinta" aria-hidden="true"></span><span id="mare" aria-hidden="true"></span></button>
+<div id="vedere" aria-hidden="true"><video id="video" playsinline muted autoplay></video><span id="tinta"></span><span id="mare"></span></div>
+<button id="porneste" hidden>Pornește camera</button>
 <div class="rand">
 <button id="lanterna" aria-pressed="false" hidden>Lanterna</button>
 <button id="alb">Potrivește pe alb</button>

@@ -5,7 +5,7 @@ panza.width = panza.height = N;
 let flux = null, pista = null, ceas = 0, porneste = false, ecran = null;
 let corectie = null, aprinsa = false, stinsaDeEl = false, intuneric = 0;
 let singura = false, proba = 0, rabdare = 10000, laProba = false;      // lanterna aprinsă de aplicație: când se încearcă iar fără ea
-let ultimele = [], spusa = '', cand = 0, tulbure = 0, acum = null, vorba = 0;
+let ultimele = [], spusa = '', repetat = false, cand = 0, tulbure = 0, vorba = 0;
 
 function zi(t) {
   // golit întâi, ca VoiceOver să citească și același text de două ori
@@ -32,6 +32,7 @@ async function start() {
     pista.onended = () => { opreste(); if (!document.hidden) start(); };
     video.srcObject = flux;
     await video.play().catch(() => {});
+    $('#porneste').hidden = true;
     $('#lanterna').hidden = !poate('torch');
     ultimele = []; spusa = ''; intuneric = 0; aprinsa = singura = laProba = false; rabdare = 10000; corectie = null;
     $('#lanterna').setAttribute('aria-pressed', 'false');
@@ -40,7 +41,8 @@ async function start() {
     navigator.wakeLock?.request('screen').then(w => { ecran = w; }).catch(() => {});
   } catch (e) {
     flux = null;
-    zi(e.name === 'NotAllowedError' ? 'Camera nu are voie. Apasă de două ori pe Spune culoarea și alege Permite.' : 'Nu pot porni camera. Apasă de două ori pe Spune culoarea.');
+    $('#porneste').hidden = false;
+    zi(e.name === 'NotAllowedError' ? 'Camera nu are voie. Apasă pe Pornește camera și alege Permite.' : 'Nu pot porni camera. Apasă pe Pornește camera.');
   } finally { porneste = false; }
 }
 
@@ -85,7 +87,7 @@ function pas() {
   if (singura && aprinsa && performance.now() > proba) { incearcaFara(); return; }
   const d = poza();
   if (!d) return;
-  const r = acum = Culoare.citeste(d, N, corectie);
+  const r = Culoare.citeste(d, N, corectie);
   // întuneric: aprinde singură lanterna; dacă a stins-o el, rămâne stinsă
   if (eIntuneric(r)) {
     if (++intuneric === 8) {
@@ -106,13 +108,12 @@ function pas() {
   if (c < 5) { if (++tulbure > 10) spusa = ''; return; }       // s-a plimbat cu telefonul: următoarea culoare se spune chiar dacă e aceeași
   tulbure = 0;
   const de = performance.now() - cand;
-  if (t !== spusa && de > (r.nesigur ? 2500 : 700)) { spusa = t; zi(t); }
+  if (t !== spusa && de > (r.nesigur ? 2500 : 700)) { spusa = t; repetat = false; zi(t); }
+  // încă o dată după câteva secunde pe același obiect, dacă VoiceOver tocmai vorbea la prima
+  else if (t === spusa && !repetat && de > 4000) { repetat = true; zi(t); }
 }
 
-$('#spune').onclick = () => {
-  if (!flux) { start(); return; }
-  if (acum) { spusa = text(acum); zi(spusa); }
-};
+$('#porneste').onclick = start;
 $('#lanterna').onclick = async () => {
   const da = !aprinsa;
   stinsaDeEl = !da;
