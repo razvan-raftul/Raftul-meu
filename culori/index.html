@@ -17,7 +17,7 @@
 html,body{height:100%;margin:0;background:#000;color:#fff;font:600 20px/1.3 -apple-system,system-ui,sans-serif}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 12px calc(12px + env(safe-area-inset-bottom));gap:12px}
 button{font:inherit;color:#fff;background:#1c1c1e;border:2px solid #8e8e93;border-radius:16px;min-height:64px;padding:12px}
-#vedere{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:16px}
+#vedere{flex:1;min-height:0;position:relative;overflow:hidden;padding:0;background:#000}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #tinta{position:absolute;left:50%;top:50%;width:30vw;height:30vw;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 2px #000}
 #mare{position:absolute;left:0;right:0;bottom:0;padding:16px;background:#000c;font-size:34px}
@@ -25,6 +25,8 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #foaie{position:fixed;inset:0;z-index:2;background:#000;display:flex;flex-direction:column;gap:20px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
 h1{font-size:28px;margin:0;outline:0}
 input[type=range]{width:100%;height:60px;accent-color:#0a84ff}
+.comut{display:flex;align-items:center;gap:14px;min-height:64px}
+.comut input{width:36px;height:36px;accent-color:#0a84ff}
 #cat{font-size:28px}
 #gata{margin-top:auto}
 .rand{display:flex;gap:12px}.rand button{flex:1}
@@ -32,16 +34,19 @@ input[type=range]{width:100%;height:60px;accent-color:#0a84ff}
 </style>
 </head>
 <body>
-<div id="vedere" aria-hidden="true"><video id="video" playsinline muted autoplay></video><span id="tinta"></span><span id="mare"></span></div>
+<button id="vedere" aria-label="Culoare"><video id="video" playsinline muted autoplay aria-hidden="true"></video><span id="tinta" aria-hidden="true"></span><span id="mare" aria-hidden="true"></span></button>
 <button id="porneste" hidden>Pornește camera</button>
 <div class="rand">
 <button id="setari">Setări</button>
 </div>
 <div id="foaie" role="dialog" aria-modal="true" aria-label="Setări" hidden>
 <h1 id="titlu" tabindex="-1">Setări</h1>
+<label class="comut"><input id="automat" type="checkbox" role="switch"> Spune singură, fără să apăs</label>
+<div id="cadenta">
 <label for="interval">Spune culoarea o dată la</label>
 <input id="interval" type="range" min="1" max="20" step="1" value="3">
 <div id="cat" aria-hidden="true"></div>
+</div>
 <button id="gata">Gata</button>
 </div>
 <div id="say" class="sr" aria-live="assertive" aria-atomic="true"></div>

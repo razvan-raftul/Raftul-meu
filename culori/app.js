@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s), N = 60;
 const video = $('#video'), panza = document.createElement('canvas'), cx = panza.getContext('2d', { willReadFrequently: true });
 panza.width = panza.height = N;
-let interval = 3;
+let interval = 3, automat = false, scaneaza = false, asezare = 0;
 let flux = null, pista = null, ceas = 0, porneste = false, ecran = null;
 let aprinsa = false, intuneric = 0;
 let singura = false, proba = 0, rabdare = 10000, laProba = false;      // lanterna aprinsă de aplicație: când se încearcă iar fără ea
@@ -19,7 +19,7 @@ function zi(t) {
 const poate = k => { try { return (pista.getCapabilities?.() || {})[k]; } catch { return null; } };
 
 async function lanterna(da) {
-  try { await pista.applyConstraints({ advanced: [{ torch: da }] }); aprinsa = da; } catch { aprinsa = false; }
+  try { await pista.applyConstraints({ advanced: [{ torch: da }] }); aprinsa = da; asezare = performance.now() + 1200; } catch { aprinsa = false; }
   return aprinsa === da;
 }
 
@@ -60,7 +60,38 @@ function poza() {
   return cx.getImageData(0, 0, N, N).data;
 }
 
-const eIntuneric = r => r.medie < .36 && r.ref < .55;
+const eIntuneric = r => r.medie < .42 && r.ref < .6;
+const stai = ms => new Promise(r => setTimeout(r, ms));
+
+// câteva poze la rând; câștigă răspunsul cel mai des
+async function citiri(k) {
+  const L = [];
+  for (let i = 0; i < 3 * k && L.length < k; i++) {
+    const d = flux && poza();
+    if (d) L.push(Culoare.citeste(d, N, aprinsa));
+    await stai(70);
+  }
+  const V = {};
+  L.forEach(r => { const t = text(r); (V[t] = V[t] || []).push(r); });
+  return Object.values(V).sort((a, b) => b.length - a.length)[0]?.[0];
+}
+
+// O apăsare = o citire. Dacă lumina e slabă ori colorată sau obiectul e închis, se uită încă o dată cu lanterna, apoi o stinge.
+async function scan() {
+  if (scaneaza) return;
+  scaneaza = true;
+  try {
+    let r = await citiri(4);
+    if (r && (r.medie < .5 || r.m[0] < .45 || r.nesigur || r.tenta > .045)) {
+      if (poate('torch') && await lanterna(true)) {
+        await stai(1200);                 // telefonul își potrivește lumina și culorile
+        r = await citiri(5) || r;
+        lanterna(false);
+      } else if (eIntuneric(r)) { zi('e prea întuneric'); return; }
+    }
+    if (r) { zi(text(r)); $('#mare').textContent = text(r); }
+  } finally { scaneaza = false; }
+}
 
 // Cu lanterna aprinsă nu se vede cât e de lumină în cameră: din când în când se stinge o clipă și se măsoară.
 async function incearcaFara() {
@@ -81,11 +112,11 @@ async function incearcaFara() {
 const text = r => r.nesigur ? 'nu sunt sigur, depărtează puțin telefonul' : r.text;
 
 function pas() {
-  if (laProba || !$('#foaie').hidden) return;
+  if (!automat || laProba || !$('#foaie').hidden || performance.now() < asezare) return;
   if (singura && aprinsa && performance.now() > proba) { incearcaFara(); return; }
   const d = poza();
   if (!d) return;
-  const r = Culoare.citeste(d, N);
+  const r = Culoare.citeste(d, N, aprinsa);
   // întuneric: aprinde singură lanterna
   if (eIntuneric(r)) {
     if (++intuneric === 8) {
@@ -111,6 +142,7 @@ function pas() {
 }
 
 $('#porneste').onclick = start;
+$('#vedere').onclick = () => { if (flux) scan(); else start(); };
 // Setări: la câte secunde se repetă culoarea
 function puneInterval(v) {
   interval = Math.min(20, Math.max(1, Math.round(v) || 3));
@@ -123,8 +155,17 @@ $('#interval').oninput = e => { puneInterval(+e.target.value); try { localStorag
 const restul = [$('#vedere'), document.querySelector('.rand'), $('#porneste')];
 $('#setari').onclick = () => { $('#foaie').hidden = false; restul.forEach(x => { x.inert = true; }); $('#titlu').focus(); };
 $('#gata').onclick = () => { $('#foaie').hidden = true; restul.forEach(x => { x.inert = false; }); ultimele = []; spusa = ''; $('#setari').focus(); };
+function puneAutomat(da) {
+  automat = da;
+  spusa = ''; ultimele = [];
+  $('#mare').textContent = '';
+  if (!da && singura) { singura = false; if (pista) lanterna(false); }
+  $('#automat').checked = da;
+  $('#cadenta').hidden = !da;
+}
+$('#automat').onchange = e => { puneAutomat(e.target.checked); try { localStorage.setItem('culori-automat', automat ? '1' : ''); } catch {} };
 let salvat = null;
-try { salvat = localStorage.getItem('culori-interval'); } catch {}
+try { salvat = localStorage.getItem('culori-interval'); puneAutomat(localStorage.getItem('culori-automat') === '1'); } catch { puneAutomat(false); }
 puneInterval(+salvat || 3);
 document.addEventListener('visibilitychange', () => { if (document.hidden) opreste(); else start(); });
 window.addEventListener('pagehide', opreste);
