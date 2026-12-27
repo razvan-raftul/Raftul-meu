@@ -21,6 +21,12 @@ button{font:inherit;color:#fff;background:#1c1c1e;border:2px solid #8e8e93;borde
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #tinta{position:absolute;left:50%;top:50%;width:30vw;height:30vw;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 2px #000}
 #mare{position:absolute;left:0;right:0;bottom:0;padding:16px;background:#000c;font-size:34px}
+[hidden]{display:none!important}
+#foaie{position:fixed;inset:0;z-index:2;background:#000;display:flex;flex-direction:column;gap:20px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
+h1{font-size:28px;margin:0;outline:0}
+input[type=range]{width:100%;height:60px;accent-color:#0a84ff}
+#cat{font-size:28px}
+#gata{margin-top:auto}
 .rand{display:flex;gap:12px}.rand button{flex:1}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style>
@@ -31,6 +37,14 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 <div class="rand">
 <button id="lanterna" aria-pressed="false" hidden>Lanterna</button>
 <button id="alb">Potrivește pe alb</button>
+<button id="setari">Setări</button>
+</div>
+<div id="foaie" role="dialog" aria-modal="true" aria-label="Setări" hidden>
+<h1 id="titlu" tabindex="-1">Setări</h1>
+<label for="interval">Spune culoarea o dată la</label>
+<input id="interval" type="range" min="1" max="20" step="1" value="3">
+<div id="cat" aria-hidden="true"></div>
+<button id="gata">Gata</button>
 </div>
 <div id="say" class="sr" aria-live="assertive" aria-atomic="true"></div>
 <script src="culoare.js"></script>

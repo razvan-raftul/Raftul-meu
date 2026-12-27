@@ -2,10 +2,11 @@
 const $ = s => document.querySelector(s), N = 60;
 const video = $('#video'), panza = document.createElement('canvas'), cx = panza.getContext('2d', { willReadFrequently: true });
 panza.width = panza.height = N;
+let interval = 3;
 let flux = null, pista = null, ceas = 0, porneste = false, ecran = null;
 let corectie = null, aprinsa = false, stinsaDeEl = false, intuneric = 0;
 let singura = false, proba = 0, rabdare = 10000, laProba = false;      // lanterna aprinsă de aplicație: când se încearcă iar fără ea
-let ultimele = [], spusa = '', repetat = false, cand = 0, tulbure = 0, vorba = 0;
+let ultimele = [], spusa = '', cand = 0, tulbure = 0, vorba = 0;
 
 function zi(t) {
   // golit întâi, ca VoiceOver să citească și același text de două ori
@@ -83,7 +84,7 @@ async function incearcaFara() {
 const text = r => r.nesigur ? 'nu sunt sigur, depărtează puțin telefonul' : r.text;
 
 function pas() {
-  if (laProba) return;
+  if (laProba || !$('#foaie').hidden) return;
   if (singura && aprinsa && performance.now() > proba) { incearcaFara(); return; }
   const d = poza();
   if (!d) return;
@@ -108,9 +109,8 @@ function pas() {
   if (c < 5) { if (++tulbure > 10) spusa = ''; return; }       // s-a plimbat cu telefonul: următoarea culoare se spune chiar dacă e aceeași
   tulbure = 0;
   const de = performance.now() - cand;
-  if (t !== spusa && de > (r.nesigur ? 2500 : 700)) { spusa = t; repetat = false; zi(t); }
-  // încă o dată după câteva secunde pe același obiect, dacă VoiceOver tocmai vorbea la prima
-  else if (t === spusa && !repetat && de > 4000) { repetat = true; zi(t); }
+  if (t !== spusa && de > (r.nesigur ? 2500 : 700)) { spusa = t; zi(t); }
+  else if (t === spusa && de >= Math.max(interval, r.nesigur ? 4 : 0) * 1000 - 60) zi(t);
 }
 
 $('#porneste').onclick = start;
@@ -137,6 +137,21 @@ $('#alb').onclick = async () => {
   const d = poza(), k = d && Culoare.potriveste(d, N);
   if (k) { corectie = k; ultimele = []; spusa = 'alb'; zi('potrivit'); } else zi('Ține telefonul deasupra unei foi albe, la lumină.');
 };
+// Setări: la câte secunde se repetă culoarea
+function puneInterval(v) {
+  interval = Math.min(20, Math.max(1, Math.round(v) || 3));
+  const t = interval === 1 ? 'o secundă' : interval === 20 ? '20 de secunde' : interval + ' secunde';
+  $('#interval').value = interval;
+  $('#interval').setAttribute('aria-valuetext', t);
+  $('#cat').textContent = t;
+}
+$('#interval').oninput = e => { puneInterval(+e.target.value); try { localStorage.setItem('culori-interval', interval); } catch {} };
+const restul = [$('#vedere'), document.querySelector('.rand'), $('#porneste')];
+$('#setari').onclick = () => { $('#foaie').hidden = false; restul.forEach(x => { x.inert = true; }); $('#titlu').focus(); };
+$('#gata').onclick = () => { $('#foaie').hidden = true; restul.forEach(x => { x.inert = false; }); ultimele = []; spusa = ''; $('#setari').focus(); };
+let salvat = null;
+try { salvat = localStorage.getItem('culori-interval'); } catch {}
+puneInterval(+salvat || 3);
 document.addEventListener('visibilitychange', () => { if (document.hidden) opreste(); else start(); });
 window.addEventListener('pagehide', opreste);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
