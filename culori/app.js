@@ -4,7 +4,7 @@ const video = $('#video'), panza = document.createElement('canvas'), cx = panza.
 panza.width = panza.height = N;
 let interval = 3;
 let flux = null, pista = null, ceas = 0, porneste = false, ecran = null;
-let corectie = null, aprinsa = false, stinsaDeEl = false, intuneric = 0;
+let aprinsa = false, intuneric = 0;
 let singura = false, proba = 0, rabdare = 10000, laProba = false;      // lanterna aprinsă de aplicație: când se încearcă iar fără ea
 let ultimele = [], spusa = '', cand = 0, tulbure = 0, vorba = 0;
 
@@ -20,7 +20,6 @@ const poate = k => { try { return (pista.getCapabilities?.() || {})[k]; } catch 
 
 async function lanterna(da) {
   try { await pista.applyConstraints({ advanced: [{ torch: da }] }); aprinsa = da; } catch { aprinsa = false; }
-  $('#lanterna').setAttribute('aria-pressed', String(aprinsa));
   return aprinsa === da;
 }
 
@@ -34,9 +33,7 @@ async function start() {
     video.srcObject = flux;
     await video.play().catch(() => {});
     $('#porneste').hidden = true;
-    $('#lanterna').hidden = !poate('torch');
-    ultimele = []; spusa = ''; intuneric = 0; aprinsa = singura = laProba = false; rabdare = 10000; corectie = null;
-    $('#lanterna').setAttribute('aria-pressed', 'false');
+    ultimele = []; spusa = ''; intuneric = 0; aprinsa = singura = laProba = false; rabdare = 10000;
     clearInterval(ceas);
     ceas = setInterval(pas, 110);
     navigator.wakeLock?.request('screen').then(w => { ecran = w; }).catch(() => {});
@@ -72,7 +69,7 @@ async function incearcaFara() {
   await new Promise(r => setTimeout(r, 900));
   const d = flux && poza();
   if (!d || !singura) { laProba = false; return; }
-  if (eIntuneric(Culoare.citeste(d, N, null))) {
+  if (eIntuneric(Culoare.citeste(d, N))) {
     await lanterna(true);
     rabdare = Math.min(60000, rabdare * 2);
     proba = performance.now() + rabdare;
@@ -88,11 +85,11 @@ function pas() {
   if (singura && aprinsa && performance.now() > proba) { incearcaFara(); return; }
   const d = poza();
   if (!d) return;
-  const r = Culoare.citeste(d, N, corectie);
-  // întuneric: aprinde singură lanterna; dacă a stins-o el, rămâne stinsă
+  const r = Culoare.citeste(d, N);
+  // întuneric: aprinde singură lanterna
   if (eIntuneric(r)) {
     if (++intuneric === 8) {
-      if (poate('torch') && !aprinsa && !stinsaDeEl) {
+      if (poate('torch') && !aprinsa) {
         lanterna(true).then(da => { if (!da) return; singura = true; proba = performance.now() + rabdare; zi('lanternă aprinsă'); });
         ultimele = [];
         return;
@@ -114,29 +111,6 @@ function pas() {
 }
 
 $('#porneste').onclick = start;
-$('#lanterna').onclick = async () => {
-  const da = !aprinsa;
-  stinsaDeEl = !da;
-  singura = false;
-  if (await lanterna(da)) zi(da ? 'aprinsă' : 'stinsă'); else zi('Lanterna nu merge.');
-  corectie = null;                    // lumina s-a schimbat, potrivirea nu mai e bună
-};
-$('#alb').onclick = async () => {
-  if (!flux || laProba) return;
-  // telefonul își potrivește albul pe foaie, apoi rămâne așa, dacă se poate
-  const m = poate('whiteBalanceMode') || [];
-  if (m.includes('manual') && m.includes('continuous')) {
-    try {
-      await pista.applyConstraints({ advanced: [{ whiteBalanceMode: 'continuous' }] });
-      await new Promise(r => setTimeout(r, 1200));
-      await pista.applyConstraints({ advanced: [{ whiteBalanceMode: 'manual' }] });
-      if (aprinsa) await lanterna(true);
-      await new Promise(r => setTimeout(r, 300));
-    } catch {}
-  }
-  const d = poza(), k = d && Culoare.potriveste(d, N);
-  if (k) { corectie = k; ultimele = []; spusa = 'alb'; zi('potrivit'); } else zi('Ține telefonul deasupra unei foi albe, la lumină.');
-};
 // Setări: la câte secunde se repetă culoarea
 function puneInterval(v) {
   interval = Math.min(20, Math.max(1, Math.round(v) || 3));

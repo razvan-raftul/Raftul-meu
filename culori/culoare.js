@@ -60,12 +60,11 @@
     return M.map((m, j) => ({ m, n: N[j] / P.length })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
   }
 
-  // d = RGBA, latura n; mijlocul = pătratul din centru; alb = corecția pe canale
-  function citeste(d, n, alb) {
-    alb = alb || [1, 1, 1];
+  // d = RGBA, latura n; mijlocul = pătratul din centru
+  function citeste(d, n) {
     const T = [], c0 = Math.round(n * .33), c1 = n - c0, C = [];
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const i = 4 * (y * n + x), p = lab(Math.min(1, lin[d[i]] * alb[0]), Math.min(1, lin[d[i + 1]] * alb[1]), Math.min(1, lin[d[i + 2]] * alb[2]));
+      const i = 4 * (y * n + x), p = lab(lin[d[i]], lin[d[i + 1]], lin[d[i + 2]]);
       T.push(p);
       if (x >= c0 && x < c1 && y >= c0 && y < c1) C.push(p);
     }
@@ -88,14 +87,5 @@
     return { text: L[0] === L[1] ? L[0] : L.join(' cu '), nesigur, medie, m, ref };
   }
 
-  // o foaie albă în mijloc -> corecția
-  function potriveste(d, n) {
-    const c0 = Math.round(n * .33), c1 = n - c0, s = [0, 0, 0]; let k = 0;
-    for (let y = c0; y < c1; y++) for (let x = c0; x < c1; x++) { const i = 4 * (y * n + x); for (let j = 0; j < 3; j++) s[j] += lin[d[i + j]]; k++; }
-    const v = s.map(x => x / k), M = Math.max(...v);
-    if (Math.min(...v) < .12 || M / Math.min(...v) > 3.5) return null;      // prea întuneric sau nu e alb
-    return v.map(x => Math.min(4, .82 / x));
-  }
-
-  g.Culoare = { citeste, potriveste, nume, lab, lin };
+  g.Culoare = { citeste, nume, lab, lin };
 })(typeof window === 'undefined' ? module.exports : window);
