@@ -60,6 +60,26 @@
     return M.map((m, j) => ({ m, n: N[j] / P.length })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
   }
 
+  // Tenta luminii (bec gălbui sau lumină rece), pe unitatea de L. La lumină colorată nimic din imagine nu mai e fără culoare,
+  // deci lucrul cel mai puțin colorat arată cât e de colorată lumina. Dacă ceva e deja neutru, lumina e bună.
+  // Se scoate doar puțin: restul l-a corectat deja telefonul, iar ce rămâne colorat e chiar culoarea obiectului.
+  const MAXIM = .028;
+  function tenta(T) {
+    const rar = T.filter((_, i) => i % 3 === 0);
+    let v = null, c = 9;
+    for (const g of grupe(rar, 6)) {
+      const [L, a, b] = g.m;
+      if (g.n < .04 || L < .4) continue;
+      const C = Math.hypot(a, b) / L;
+      if (C < c) { c = C; v = [a / L, b / L]; }
+    }
+    if (!v || c < .012 || c > .11) return [0, 0];
+    const h = (Math.atan2(v[1], v[0]) * 180 / Math.PI + 360) % 360;
+    if (!(h > 35 && h < 125) && !(h > 205 && h < 285)) return [0, 0];      // becurile sunt gălbui sau albăstrui, nu verzi ori roz
+    const k = Math.min(1, MAXIM / c);
+    return [v[0] * k, v[1] * k];
+  }
+
   // d = RGBA, latura n; mijlocul = pătratul din centru
   function citeste(d, n) {
     const T = [], c0 = Math.round(n * .33), c1 = n - c0, C = [];
@@ -68,12 +88,14 @@
       T.push(p);
       if (x >= c0 && x < c1 && y >= c0 && y < c1) C.push(p);
     }
+    const t = tenta(T);
+    if (t[0] || t[1]) for (const p of T) { p[1] -= t[0] * p[0]; p[2] -= t[1] * p[0]; }        // C are aceleași puncte
     const LL = T.map(p => p[0]).sort((a, b) => a - b), ref = LL[Math.floor(.97 * LL.length)], medie = LL.reduce((a, b) => a + b) / LL.length;
     // luciul (pete albe mici pe un obiect colorat) nu e culoarea lui
     const mate = C.filter(p => !(p[0] > .95 && Math.hypot(p[1], p[2]) < .03));
     const G = grupe(mate.length > .6 * C.length ? mate : C, 4), R = [];
     // imagine întunecată, dar cu ceva mai luminos în jur: se ridică lumina până când acel ceva ar fi aproape alb
-    const f = ref < .8 && ref - G[0].m[0] > .1 ? Math.min(1.5, .85 / ref) : 1;
+    const f = ref < .62 && ref - G[0].m[0] > .1 ? Math.min(1.5, .85 / ref) : 1;
     for (const g of G) {
       const s = nume(g.m[0] * f, g.m[1] * f, g.m[2] * f, ref * f), v = R.find(r => r.s === s || dist(r.m, g.m) < .085);
       if (v) v.n += g.n; else R.push({ s, m: g.m, n: g.n });
