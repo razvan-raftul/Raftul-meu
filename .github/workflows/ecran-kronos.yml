@@ -1,0 +1,98 @@
+name: ecran-kronos
+on:
+  push:
+    branches: [main]
+    paths: ['ecran-kronos/**', '.github/workflows/ecran-kronos.yml']
+  workflow_dispatch:
+concurrency:
+  group: ecran-kronos
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        working-directory: ecran-kronos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unelte
+        run: pip install pyinstaller wxPython==4.4.0 pywinauto pillow numpy
+      - name: Versiune
+        shell: pwsh
+        run: |
+          $v = "1.0.${{ github.run_number }}"
+          Set-Content -Path versiune.txt -Value $v -NoNewline
+          Set-Content -Path version.txt -Value $v -NoNewline
+          "VER=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: NVDA Controller Client
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://www.nvaccess.org/files/nvda/releases/2024.4/nvda_2024.4_controllerClient.zip" -OutFile nc.zip
+          Expand-Archive nc.zip -DestinationPath nc
+          $dll = Get-ChildItem nc -Recurse -Filter nvdaControllerClient.dll | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          if (-not $dll) { throw "nu am gasit dll-ul x64" }
+          Copy-Item $dll.FullName nvdaControllerClient.dll
+      - name: Exe
+        run: >
+          pyinstaller --noconfirm --windowed --name EcranKronos
+          --add-data "versiune.txt;." --add-data "litere.json;." --add-data "banca.json;." --add-data "butoane.json;."
+          --add-binary "nvdaControllerClient.dll;." --exclude-module tkinter main.py
+      - name: Proba de la tastatura
+        timeout-minutes: 5
+        run: python proba_windows.py dist/EcranKronos/EcranKronos.exe
+      - name: Poza
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proba
+          path: ecran-kronos/proba.png
+          if-no-files-found: ignore
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC a esuat" }
+      - name: Proba de instalare
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
+          $i = Start-Process out\EcranKronos-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/AUTOUPDATE' -PassThru
+          if (-not $i.WaitForExit(120000)) { throw "instalarea nu s-a terminat" }
+          Start-Sleep 8
+          $p = Get-Process EcranKronos -ErrorAction SilentlyContinue
+          if (-not $p) { throw "aplicatia nu a repornit dupa actualizare" }
+          $p.Path
+          $p | Stop-Process -Force
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ecran-kronos
+          name: Ecran Kronos ${{ env.VER }}
+          make_latest: false
+          files: |
+            ecran-kronos/out/EcranKronos-Setup.exe
+            ecran-kronos/version.txt
+      - name: Proba de actualizare (o versiune veche trebuie sa ajunga singura la cea noua)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $d = "$env:LOCALAPPDATA\Programs\Ecran Kronos"
+          Set-Content "$d\_internal\versiune.txt" "1.0.0" -NoNewline
+          Start-Process "$d\EcranKronos.exe"
+          for ($k = 0; $k -lt 36; $k++) {
+            Start-Sleep 5
+            $v = Get-Content "$d\_internal\versiune.txt" -ErrorAction SilentlyContinue
+            $p = Get-Process EcranKronos -ErrorAction SilentlyContinue
+            if ($v -eq $env:VER -and $p) { "ACTUALIZARE OK $v dupa $(5*($k+1)) s"; Start-Sleep 5; if (-not (Get-Process EcranKronos -ErrorAction SilentlyContinue)) { throw "nu a ramas deschisa" }; Stop-Process -Name EcranKronos -Force; exit 0 }
+          }
+          Get-Content "$env:APPDATA\EcranKronos\erori.txt" -ErrorAction SilentlyContinue
+          throw "nu s-a actualizat: $v"
